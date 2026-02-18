@@ -1,0 +1,72 @@
+# ==========================================
+# SETUP INSTRUCTIONS
+# ==========================================
+# 1. Open your terminal or command prompt.
+# 2. Install the required libraries by running:
+#    pip install streamlit google-genai
+# 3. Run this app by typing:
+#    streamlit run app.py
+# ==========================================
+
+import streamlit as st
+from google import genai
+
+# Configure the Streamlit page
+st.set_page_config(page_title="My AI Chatbot", page_icon="🤖", layout="centered")
+
+# --- SIDEBAR: API KEY SETUP ---
+with st.sidebar:
+    st.header("⚙️ Configuration")
+    api_key = st.text_input("Enter your Gemini API Key:", type="password")
+    st.markdown("[Get a free API key here](https://aistudio.google.com/)")
+    st.markdown("---")
+    st.caption("This app is a single-file chatbot powered by Streamlit and Google's Gemini 2.5 Flash model.")
+
+# --- MAIN PAGE: CHAT UI ---
+st.title("🤖 Chat with AI")
+
+# Stop the app if the user hasn't provided an API key yet
+if not api_key:
+    st.info("👈 Please enter your Gemini API Key in the sidebar to start chatting.")
+    st.stop()
+
+# Initialize the Gemini Client using the provided API key
+if "client" not in st.session_state or st.session_state.get("current_key") != api_key:
+    try:
+        st.session_state.client = genai.Client(api_key=api_key)
+        # Store the current key so we know if the user changes it
+        st.session_state.current_key = api_key
+        # Create a new chat session with memory
+        st.session_state.chat = st.session_state.client.chats.create(model="gemini-2.5-flash")
+        # Reset visual message history when a new key is entered
+        st.session_state.messages = []
+    except Exception as e:
+        st.error(f"Failed to initialize the API: {e}")
+        st.stop()
+
+# Display previous messages in the UI
+for msg in st.session_state.messages:
+    with st.chat_message(msg["role"]):
+        st.markdown(msg["content"])
+
+# Accept user input
+if prompt := st.chat_input("Type your message here..."):
+    # 1. Display user's prompt in the UI
+    with st.chat_message("user"):
+        st.markdown(prompt)
+    
+    # 2. Append user prompt to UI history
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    
+    # 3. Get AI response and display it
+    with st.chat_message("assistant"):
+        with st.spinner("Thinking..."):
+            try:
+                # Send message to the Gemini chat session
+                response = st.session_state.chat.send_message(prompt)
+                st.markdown(response.text)
+                
+                # 4. Append AI response to UI history
+                st.session_state.messages.append({"role": "assistant", "content": response.text})
+            except Exception as e:
+                st.error(f"An error occurred. Please check your API key. Details: {e}")
